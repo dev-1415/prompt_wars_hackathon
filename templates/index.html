@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Cooking To-Do List & Meal Planner</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Controls -->
+        <aside class="sidebar">
+            <div class="brand">
+                <span class="logo">🍳</span>
+                <h1>ChefAI</h1>
+            </div>
+            
+            <form id="generator-form" class="control-form">
+                <div class="form-group">
+                    <label for="api-key">Gemini API Key (Optional)</label>
+                    <input type="password" id="api-key" placeholder="Enter API Key if not set on server...">
+                    <small class="help-text">Uses server key if left blank</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="busy-level">Your Day's Busy Level</label>
+                    <select id="busy-level">
+                        <option value="very busy">Very Busy (Quick & Easy < 20m)</option>
+                        <option value="moderate" selected>Moderate (Standard recipes 30-45m)</option>
+                        <option value="relaxing">Relaxing (Elaborate meals 60m+)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="dietary">Dietary Preferences / Restrictions</label>
+                    <input type="text" id="dietary" placeholder="e.g. Vegetarian, High Protein, None" value="None">
+                </div>
+
+                <div class="form-group">
+                    <label for="people-count">Number of People</label>
+                    <input type="number" id="people-count" min="1" max="20" value="2">
+                </div>
+
+                <div class="form-group">
+                    <label for="budget">Target Budget (Optional, ₹ INR)</label>
+                    <input type="number" id="budget" placeholder="e.g. 500" min="0">
+                </div>
+
+                <button type="submit" id="generate-btn" class="btn-primary">
+                    <span class="btn-text">Generate AI Plan</span>
+                    <div class="spinner hidden"></div>
+                </button>
+            </form>
+            
+            <div class="sidebar-footer">
+                <p>All costs are calculated in ₹ INR</p>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Initial/Empty State -->
+            <div id="empty-state" class="empty-state">
+                <div class="empty-art">🍲</div>
+                <h2>Plan Your Cooking Day</h2>
+                <p>Provide your busy level, diet preference, and budget in the sidebar, then click Generate to create a custom meal plan, automated grocery list, substitutions, and budget check.</p>
+            </div>
+
+            <!-- Error State -->
+            <div id="error-card" class="error-card hidden">
+                <span class="error-icon">⚠️</span>
+                <p id="error-message"></p>
+            </div>
+
+            <!-- Active Dashboard -->
+            <div id="dashboard" class="dashboard hidden">
+                <header class="dashboard-header">
+                    <div>
+                        <h2>Your Daily Culinary Companion</h2>
+                        <p id="dashboard-subtitle">Customized plan optimized for your day</p>
+                    </div>
+                </header>
+
+                <!-- Navigation Tabs -->
+                <nav class="tabs">
+                    <button class="tab-btn active" data-tab="meal-plan">🍳 Meal Plan</button>
+                    <button class="tab-btn" data-tab="grocery-list">🛒 Grocery Checklist <span class="badge" id="grocery-count">0</span></button>
+                    <button class="tab-btn" data-tab="substitutions">🔄 Substitutions</button>
+                    <button class="tab-btn" data-tab="budget-analysis">📊 Budget Analytics</button>
+                </nav>
+
+                <!-- Tab Panels -->
+                <section class="tab-panels">
+                    
+                    <!-- Meal Plan Panel -->
+                    <div class="tab-panel active" id="meal-plan">
+                        <div class="meal-grid">
+                            <!-- Breakfast Card -->
+                            <div class="meal-card" id="breakfast-card">
+                                <div class="meal-badge breakfast">Breakfast</div>
+                                <h3 class="meal-title" id="breakfast-title">Meal Name</h3>
+                                <div class="meal-meta">
+                                    <span class="prep-time">⏱️ <span id="breakfast-time">0</span> mins</span>
+                                </div>
+                                <p class="meal-desc" id="breakfast-desc">Description</p>
+                                <div class="meal-steps">
+                                    <h4>Instructions</h4>
+                                    <ol id="breakfast-steps"></ol>
+                                </div>
+                            </div>
+
+                            <!-- Lunch Card -->
+                            <div class="meal-card" id="lunch-card">
+                                <div class="meal-badge lunch">Lunch</div>
+                                <h3 class="meal-title" id="lunch-title">Meal Name</h3>
+                                <div class="meal-meta">
+                                    <span class="prep-time">⏱️ <span id="lunch-time">0</span> mins</span>
+                                </div>
+                                <p class="meal-desc" id="lunch-desc">Description</p>
+                                <div class="meal-steps">
+                                    <h4>Instructions</h4>
+                                    <ol id="lunch-steps"></ol>
+                                </div>
+                            </div>
+
+                            <!-- Dinner Card -->
+                            <div class="meal-card" id="dinner-card">
+                                <div class="meal-badge dinner">Dinner</div>
+                                <h3 class="meal-title" id="dinner-title">Meal Name</h3>
+                                <div class="meal-meta">
+                                    <span class="prep-time">⏱️ <span id="dinner-time">0</span> mins</span>
+                                </div>
+                                <p class="meal-desc" id="dinner-desc">Description</p>
+                                <div class="meal-steps">
+                                    <h4>Instructions</h4>
+                                    <ol id="dinner-steps"></ol>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Grocery List Panel -->
+                    <div class="tab-panel" id="grocery-list">
+                        <div class="panel-card">
+                            <div class="panel-card-header">
+                                <h3>Automated Grocery Checklist</h3>
+                                <div class="progress-container">
+                                    <span id="progress-text">0% Completed</span>
+                                    <div class="progress-bar-bg">
+                                        <div class="progress-bar-fill" id="grocery-progress" style="width: 0%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <ul class="grocery-checklist" id="grocery-checklist-items">
+                                <!-- Dynamic Items -->
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Substitutions Panel -->
+                    <div class="tab-panel" id="substitutions">
+                        <div class="panel-card">
+                            <h3>Smart Substitutions</h3>
+                            <p class="panel-subtitle">Missing an ingredient or want an alternative? Try these swaps:</p>
+                            <div class="subs-grid" id="subs-items-grid">
+                                <!-- Dynamic Items -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Budget Analysis Panel -->
+                    <div class="tab-panel" id="budget-analysis">
+                        <div class="budget-dashboard">
+                            <div class="budget-widget main-metric">
+                                <h3>Total Estimated Cost</h3>
+                                <div class="cost-value" id="total-estimated-cost">₹0</div>
+                                <div class="budget-comparison-bar hidden" id="comparison-section">
+                                    <div class="budget-limits">
+                                        <span>Spent: <strong id="spent-label">₹0</strong></span>
+                                        <span>Target: <strong id="target-label">₹0</strong></span>
+                                    </div>
+                                    <div class="meter-bg">
+                                        <div class="meter-fill" id="budget-meter" style="width: 0%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="budget-widget feasibility-status" id="feasibility-card">
+                                <h3>Feasibility Rating</h3>
+                                <div class="status-indicator" id="feasibility-rating">Good</div>
+                                <p class="status-desc" id="feasibility-explanation">Explanation will appear here.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                </section>
+            </div>
+        </main>
+    </div>
+    
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
